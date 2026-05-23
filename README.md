@@ -19,12 +19,27 @@ npm install
 npm run dev
 ```
 
-## Connecting your Instagram account
+## Connecting Instagram
 
-1. Go to [developers.facebook.com](https://developers.facebook.com) → your app → Instagram → API setup with Instagram login
-2. Generate a user access token with `instagram_basic` and `instagram_content_publish` scopes
-3. Paste it into the app when prompted — it's stored in your browser only, never sent anywhere else
+To load your real posts you need an Instagram access token:
+
+1. Go to [developers.facebook.com](https://developers.facebook.com) and create an app (type: **Business**)
+2. Add the **Instagram** product
+3. Go to **Instagram → API setup with Instagram login**
+4. Connect your account and click **Generate token**
+5. Paste the token into the app via your account name → **Add Account → Online**
+
+> Your Instagram account must be a **Professional account** (Business or Creator) for the media API to work. You can switch for free in the Instagram app under **Settings → Account type and tools**.
+
+Tokens are stored securely on-device and never sent anywhere except Instagram's API.
 
 ## Tech
 
-React 19 · TypeScript · Vite · no dependencies beyond React
+| | |
+|---|---|
+| Framework | React 19 |
+| Language | TypeScript 5.9 |
+| Build tool | Vite 6 |
+| Styling | Plain CSS |
+| Dependencies | React only |
+| Deployment | GitHub Pages via GitHub Actions |
