@@ -9,6 +9,8 @@ type Account = { id: string; username: string; kind: AccountKind; token?: string
 
 const ACCOUNTS_KEY = 'ig_accounts'
 const ACTIVE_KEY = 'ig_active_id'
+const DRAFTS_KEY = 'ig_drafts'
+const POSTED_OFFLINE_KEY = 'ig_posted_offline'
 
 function loadAccounts(): Account[] {
   try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) ?? '[]') }
@@ -26,6 +28,16 @@ function loadActiveId(): string | null {
 function saveActiveId(id: string | null) {
   if (id) localStorage.setItem(ACTIVE_KEY, id)
   else localStorage.removeItem(ACTIVE_KEY)
+}
+
+function loadGrids(key: string): Record<string, GridItem[]> {
+  try { return JSON.parse(localStorage.getItem(key) ?? '{}') }
+  catch { return {} }
+}
+
+function saveGrids(key: string, data: Record<string, GridItem[]>) {
+  try { localStorage.setItem(key, JSON.stringify(data)) }
+  catch { alert('Storage full — some images could not be saved.') }
 }
 
 // ── Instagram API ─────────────────────────────────────────────────────────────
@@ -56,13 +68,22 @@ async function fetchIGPosts(token: string): Promise<GridItem[]> {
 
 // ── Image picker ──────────────────────────────────────────────────────────────
 
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
 function pickImages(): Promise<string[]> {
   return new Promise(resolve => {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'image/*'
     input.multiple = true
-    input.onchange = () => resolve(Array.from(input.files ?? []).map(f => URL.createObjectURL(f)))
+    input.onchange = () => Promise.all(Array.from(input.files ?? []).map(fileToDataUrl)).then(resolve)
     input.oncancel = () => resolve([])
     input.click()
   })
@@ -104,11 +125,23 @@ export default function App() {
       const storedId = loadActiveId()
       const restoredId = saved.find(a => a.id === storedId)?.id ?? saved[0].id
       setActiveId(restoredId)
+      setDraftsByAccount(loadGrids(DRAFTS_KEY))
+      setPostedByAccount(loadGrids(POSTED_OFFLINE_KEY))
       saved.filter(a => a.kind === 'online' && a.token).forEach(a => fetchPostsForAccount(a))
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { saveActiveId(activeId) }, [activeId])
+
+  useEffect(() => { saveGrids(DRAFTS_KEY, draftsByAccount) }, [draftsByAccount])
+
+  useEffect(() => {
+    const offlineIds = new Set(accounts.filter(a => a.kind === 'offline').map(a => a.id))
+    const offlinePosted = Object.fromEntries(
+      Object.entries(postedByAccount).filter(([id]) => offlineIds.has(id))
+    )
+    saveGrids(POSTED_OFFLINE_KEY, offlinePosted)
+  }, [postedByAccount, accounts])
 
   useEffect(() => {
     if (!showAddMenu) return
@@ -203,7 +236,7 @@ export default function App() {
     if (!activeId) return
     const uris = await pickImages()
     if (!uris.length) return
-    const items: GridItem[] = uris.map(uri => ({ id: uri + Math.random(), uri, kind: 'draft' }))
+    const items: GridItem[] = uris.map(uri => ({ id: `draft_${Date.now()}_${Math.random()}`, uri, kind: 'draft' }))
     setDraftsByAccount(prev => ({ ...prev, [activeId]: [...items, ...(prev[activeId] ?? [])] }))
     setShowAddMenu(false)
   }, [activeId])
@@ -212,7 +245,7 @@ export default function App() {
     if (!activeId) return
     const uris = await pickImages()
     if (!uris.length) return
-    const items: GridItem[] = uris.map(uri => ({ id: uri + Math.random(), uri, kind: 'posted' }))
+    const items: GridItem[] = uris.map(uri => ({ id: `posted_${Date.now()}_${Math.random()}`, uri, kind: 'posted' }))
     setPostedByAccount(prev => ({ ...prev, [activeId]: [...(prev[activeId] ?? []), ...items] }))
     setShowAddMenu(false)
   }, [activeId])
