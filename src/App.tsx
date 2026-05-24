@@ -8,6 +8,7 @@ type Account = { id: string; username: string; kind: AccountKind; token?: string
 // ── Storage ──────────────────────────────────────────────────────────────────
 
 const ACCOUNTS_KEY = 'ig_accounts'
+const ACTIVE_KEY = 'ig_active_id'
 
 function loadAccounts(): Account[] {
   try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) ?? '[]') }
@@ -16,6 +17,15 @@ function loadAccounts(): Account[] {
 
 function saveAccounts(accounts: Account[]) {
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts))
+}
+
+function loadActiveId(): string | null {
+  return localStorage.getItem(ACTIVE_KEY)
+}
+
+function saveActiveId(id: string | null) {
+  if (id) localStorage.setItem(ACTIVE_KEY, id)
+  else localStorage.removeItem(ACTIVE_KEY)
 }
 
 // ── Instagram API ─────────────────────────────────────────────────────────────
@@ -91,10 +101,14 @@ export default function App() {
     const saved = loadAccounts()
     if (saved.length > 0) {
       setAccounts(saved)
-      setActiveId(saved[0].id)
+      const storedId = loadActiveId()
+      const restoredId = saved.find(a => a.id === storedId)?.id ?? saved[0].id
+      setActiveId(restoredId)
       saved.filter(a => a.kind === 'online' && a.token).forEach(a => fetchPostsForAccount(a))
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { saveActiveId(activeId) }, [activeId])
 
   useEffect(() => {
     if (!showAddMenu) return
